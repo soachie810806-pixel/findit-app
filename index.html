@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>找找 FindIt — 錄音 · 拍照 · 打字尋物助手</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#F97316" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="找找 FindIt" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23F97316'/%3E%3Ccircle cx='50' cy='50' r='26' fill='none' stroke='white' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='10' fill='white'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23F97316'/%3E%3Ccircle cx='50' cy='50' r='26' fill='none' stroke='white' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='10' fill='white'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F3F1EC;
+      color: #1E293B;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.65; }
+      75% { transform: scale(1.4); opacity: 0; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+
+    .mic-listening::before,
+    .mic-listening::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: #F97316;
+      animation: pulse-ring 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+      z-index: 0;
+    }
+    .mic-listening::after {
+      animation-delay: 0.65s;
+    }
+
+    @keyframes wave {
+      0%, 100% { height: 8px; }
+      50% { height: 28px; }
+    }
+    .wave-bar {
+      animation: wave 0.85s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.2s; }
+
+    .slide-up {
+      animation: slideUp 0.22s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="flex justify-center items-start md:py-6 md:px-4">
+
+  <div id="appShell" class="relative mx-auto w-full max-w-[440px] min-h-screen md:min-h-[800px] md:max-h-[900px] md:rounded-[34px] bg-[#FAF9F6] md:shadow-2xl md:border md:border-[#E7E2D8] flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="px-5 pt-4 pb-3 flex items-center justify-between bg-white/90 backdrop-blur-md border-b border-[#ECE8E0] sticky top-0 z-20">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white shadow-xs">
+          <i data-lucide="radar" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <span class="text-base font-bold tracking-tight text-slate-900 block leading-tight">找找 FindIt</span>
+          <span class="text-[11px] text-slate-500 font-medium">錄音 · 拍照 · 打字皆可記</span>
+        </div>
+      </div>
+      <button id="btnSoundToggle" type="button" title="切換提醒音效" class="p-2 rounded-xl text-slate-500 hover:bg-slate-200/60 active:scale-95 transition">
+        <i data-lucide="volume-2" class="w-4 h-4"></i>
+      </button>
+    </header>
+
+    <!-- Live Reminder Alert Banner -->
+    <div id="liveAlertBanner" class="hidden mx-4 mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-lg slide-up z-20">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <div class="p-1.5 bg-white/20 rounded-xl mt-0.5">
+            <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-teal-100">尋物提醒時間到</p>
+            <p id="liveAlertText" class="text-sm font-bold mt-0.5"></p>
+          </div>
+        </div>
+        <button id="btnDismissBanner" type="button" class="p-1 rounded-lg hover:bg-white/20 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 overflow-y-auto px-4 pt-4 pb-24">
+
+      <!-- VIEW 1: 3-IN-1 CAPTURE (VOICE + PHOTO + TYPING) -->
+      <section id="viewCapture" class="space-y-3.5">
+
+        <!-- 1. Voice Recording Card -->
+        <div class="bg-white rounded-3xl p-4 border border-[#E8E4DC] shadow-xs flex flex-col items-center text-center">
+          <div class="relative flex items-center justify-center my-1">
+            <button
+              id="btnHeroMic"
+              type="button"
+              aria-label="開始或停止語音記錄"
+              class="relative w-24 h-24 rounded-full bg-gradient-to-br from-orange-500 to-amber-500 text-white flex flex-col items-center justify-center shadow-lg hover:shadow-xl active:scale-95 transition z-10"
+            >
+              <i id="heroMicIcon" data-lucide="mic" class="w-8 h-8 relative z-10"></i>
+              <span id="heroMicLabel" class="text-[11px] font-bold mt-1 relative z-10">點擊說話</span>
+            </button>
+          </div>
+          <p id="micTitle" class="text-xs font-semibold text-slate-600 mt-2">可用說的、拍照或直接打字，自由搭配記錄</p>
+
+          <!-- Waveform while listening -->
+          <div id="listeningBox" class="hidden mt-3 flex items-center justify-center gap-1.5 h-8">
+            <span class="wave-bar w-1.5 bg-orange-500 rounded-full"></span>
+            <span class="wave-bar w-1.5 bg-orange-500 rounded-full"></span>
+            <span class="wave-bar w-1.5 bg-orange-500 rounded-full"></span>
+            <span class="wave-bar w-1.5 bg-orange-500 rounded-full"></span>
+            <span class="wave-bar w-1.5 bg-orange-500 rounded-full"></span>
+          </div>
+        </div>
+
+        <!-- 2. Typing / Transcript Box -->
+        <div class="bg-white rounded-2xl p-3.5 border border-[#E8E4DC] shadow-xs space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="draftTextInput" class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="keyboard" class="w-3.5 h-3.5 text-orange-500"></i>
+              物品與位置內容（語音自動填入 / 也可打字）
+            </label>
+            <button id="btnClearDraftText" type="button" class="hidden text-[11px] font-semibold text-slate-400 hover:text-rose-500">
+              清空文字
+            </button>
+          </div>
+          <textarea
+            id="draftTextInput"
+            rows="2"
+            placeholder="例如：備用鑰匙放在玄關白色抽屜，明天早上八點提醒我"
+            class="w-full px-3 py-2 rounded-xl bg-[#FAF8F4] border border-[#E8E4DC] focus:border-orange-400 focus:bg-white outline-none text-sm text-slate-800 resize-none transition"
+          ></textarea>
+        </div>
+
+        <!-- 3. Photo Capture / Gallery Card -->
+        <div class="bg-white rounded-2xl p-3.5 border border-[#E8E4DC] shadow-xs space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-3.5 h-3.5 text-teal-600"></i>
+              位置照片（選填）
+            </span>
+            <button id="btnRemovePhoto" type="button" class="hidden text-[11px] font-semibold text-rose-500 hover:text-rose-600">
+              移除照片
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <label for="cameraInput" class="cursor-pointer py-2.5 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+              直接拍照
+            </label>
+            <label for="galleryInput" class="cursor-pointer py-2.5 px-3 rounded-xl bg-[#F4F1EA] hover:bg-[#EAE5DC] text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="image" class="w-4 h-4"></i>
+              從相簿選圖
+            </label>
+          </div>
+
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="galleryInput" type="file" accept="image/*" class="hidden" />
+
+          <!-- Photo Preview -->
+          <div id="photoPreviewWrap" class="hidden relative rounded-xl overflow-hidden border border-[#E8E4DC]">
+            <img id="photoPreviewImg" src="" alt="位置照片預覽" class="w-full max-h-44 object-cover" />
+          </div>
+        </div>
+
+        <!-- Submit / Next Step CTA -->
+        <button id="btnOpenReminderFromDraft" type="button" class="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md active:scale-[0.99] transition flex items-center justify-center gap-2">
+          <i data-lucide="alarm-clock" class="w-4 h-4 text-amber-400"></i>
+          下一步：設定提醒與行事曆
+        </button>
+
+      </section>
+
+      <!-- VIEW 2: SAVED RECORDS & REMINDERS -->
+      <section id="viewRecords" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">我的尋物紀錄</h2>
+          <span id="recordsCountLabel" class="text-xs font-semibold text-slate-500">0 筆</span>
+        </div>
+
+        <!-- Search Filter -->
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="searchRecordsInput"
+            type="text"
+            placeholder="搜尋物品或位置關鍵字..."
+            class="w-full pl-9 pr-9 py-2 bg-white border border-[#E8E4DC] focus:border-orange-400 rounded-2xl text-sm text-slate-800 outline-none"
+          />
+          <button id="btnClearSearch" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div id="recordsList" class="space-y-2.5"></div>
+      </section>
+
+    </main>
+
+    <!-- Bottom 2-Tab Navigation -->
+    <nav class="sticky bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#ECE8E0] px-6 py-2.5">
+      <div class="grid grid-cols-2 gap-3">
+        <button data-tab="capture" type="button" class="nav-tab flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-orange-50 text-orange-600 font-bold text-sm transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>新增記錄</span>
+        </button>
+        <button data-tab="records" type="button" class="nav-tab relative flex items-center justify-center gap-2 py-2.5 rounded-2xl text-slate-500 hover:bg-slate-100 font-semibold text-sm transition">
+          <i data-lucide="list-checks" class="w-4 h-4"></i>
+          <span>已記錄</span>
+          <span id="navBadgeCount" class="text-xs px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold">0</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- MODAL 1: Reminder Picker -->
+    <div id="reminderSheet" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4">
+      <div class="w-full max-w-[440px] bg-white rounded-t-[28px] md:rounded-[28px] p-5 shadow-2xl slide-up max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
+            <h3 class="text-base font-bold text-slate-900">何時提醒你找回？</h3>
+          </div>
+          <button id="btnCancelSheet" type="button" class="p-1.5 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Summary of Draft (Text + Optional Photo) -->
+        <div class="bg-[#FAF8F4] border border-[#E8E4DC] rounded-2xl p-3.5 mb-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] font-semibold text-slate-400">本次記錄內容</p>
+            <button id="btnBackToEdit" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-100 hover:bg-orange-200 text-orange-700 text-[11px] font-bold transition">
+              <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+              返回修改 / 重錄
+            </button>
+          </div>
+          <p id="sheetTranscriptText" class="text-sm font-bold text-slate-900 leading-relaxed"></p>
+          <img id="sheetPhotoPreview" src="" alt="附帶照片" class="hidden w-full max-h-32 object-cover rounded-xl border border-[#E8E4DC]" />
+        </div>
+
+        <!-- Auto-detected Time CTA -->
+        <div id="autoDetectedTimeBox" class="hidden mb-3">
+          <button id="btnConfirmAutoTime" type="button" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-md flex items-center justify-between gap-2 active:scale-[0.99] transition">
+            <span class="flex items-center gap-2 text-xs font-bold">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span id="autoDetectedTimeLabel">已辨識時間</span>
+            </span>
+            <span class="text-xs font-bold bg-white/20 px-2.5 py-1 rounded-full">一鍵確認</span>
+          </button>
+        </div>
+
+        <!-- One-Tap Reminder Options -->
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <button type="button" data-rem-mode="none" class="rem-choice-btn py-3 px-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition">
+            不用提醒，直接儲存
+          </button>
+          <button type="button" data-rem-mode="10s" class="rem-choice-btn py-3 px-3 rounded-2xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold transition">
+            ⚡ 10 秒後（立即測試）
+          </button>
+          <button type="button" data-rem-mode="1h" class="rem-choice-btn py-3 px-3 rounded-2xl border border-slate-200 bg-white hover:border-orange-400 text-slate-800 text-xs font-bold transition">
+            1 小時後
+          </button>
+          <button type="button" data-rem-mode="tomorrow9" class="rem-choice-btn py-3 px-3 rounded-2xl border border-slate-200 bg-white hover:border-orange-400 text-slate-800 text-xs font-bold transition">
+            明天早上 9:00
+          </button>
+          <button type="button" data-rem-mode="3d" class="rem-choice-btn py-3 px-3 rounded-2xl border border-slate-200 bg-white hover:border-orange-400 text-slate-800 text-xs font-bold transition">
+            3 天後此時
+          </button>
+          <button type="button" data-rem-mode="7d" class="rem-choice-btn py-3 px-3 rounded-2xl border border-slate-200 bg-white hover:border-orange-400 text-slate-800 text-xs font-bold transition">
+            7 天後此時
+          </button>
+        </div>
+
+        <!-- Custom Datetime Picker -->
+        <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
+          <input id="customTimePicker" type="datetime-local" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 outline-none focus:border-teal-500" />
+          <button id="btnSaveCustomTime" type="button" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 transition">
+            自訂提醒
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: Calendar Sync Prompt -->
+    <div id="calendarSyncModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4">
+      <div class="w-full max-w-[440px] bg-white rounded-t-[28px] md:rounded-[28px] p-5 shadow-2xl slide-up">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+            <h3 class="text-base font-bold text-slate-900">匯入行事曆（關網頁也會響）</h3>
+          </div>
+          <button id="btnCloseCalModal" type="button" class="p-1.5 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+          將這次尋物提醒存進手機行事曆，即使完全關閉網頁，時間到系統一樣會震動響鈴提醒你：
+        </p>
+        <div class="bg-[#FAF8F4] border border-[#E8E4DC] rounded-2xl p-3 mb-4">
+          <p id="calSyncText" class="text-sm font-bold text-slate-900"></p>
+          <p id="calSyncTime" class="text-xs font-semibold text-teal-700 mt-1"></p>
+        </div>
+        <div class="space-y-2.5">
+          <button id="btnDownloadIcs" type="button" class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+            加入 iPhone / 手機內建行事曆 (.ics)
+          </button>
+          <a id="btnGoogleCal" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-3 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center justify-center gap-2 transition">
+            <i data-lucide="external-link" class="w-4 h-4 text-orange-500"></i>
+            加入 Google 日曆
+          </a>
+          <button id="btnSkipCalSync" type="button" class="w-full py-2 text-xs font-semibold text-slate-400 hover:text-slate-600 transition">
+            先不用，僅保留在網頁內提醒
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: Full Photo Lightbox -->
+    <div id="photoLightbox" class="hidden fixed inset-0 z-[55] bg-black/80 flex items-center justify-center p-4">
+      <div class="relative max-w-[420px] w-full">
+        <button id="btnCloseLightbox" type="button" class="absolute -top-10 right-0 p-2 rounded-full bg-white/20 text-white hover:bg-white/30">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+        <img id="lightboxImg" src="" alt="物品位置大圖" class="w-full max-h-[80vh] object-contain rounded-2xl bg-black" />
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toastText"></span>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'findit_multimodal_v3';
+      const DAY = 86400000;
+
+      let state = {
+        records: [],
+        activeTab: 'capture',
+        searchQuery: '',
+        soundEnabled: true,
+        draftText: '',
+        draftPhoto: '',
+        editingReminderId: null
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              state.records = parsed;
+              return;
+            }
+          }
+        } catch (e) {}
+        state.records = [];
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
+        } catch (e) {
+          showToast('儲存空間已滿，建議刪除已找回的舊照片紀錄');
+        }
+      }
+
+      function playChime() {
+        if (!state.soundEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          [587.33, 880, 1174.66].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.12);
+            gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + idx * 0.12 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.12 + 0.45);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + idx * 0.12);
+            osc.stop(ctx.currentTime + idx * 0.12 + 0.48);
+          });
+        } catch (e) {}
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        document.getElementById('toastText').textContent = msg;
+        const el = document.getElementById('toast');
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+
+      function toLocalDatetimeValue(date) {
+        const pad = n => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+
+      function formatRelative(ts) {
+        const mins = Math.floor((Date.now() - ts) / 60000);
+        if (mins < 1) return '剛剛';
+        if (mins < 60) return `${mins} 分鐘前`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return `${hrs} 小時前`;
+        return `${Math.floor(hrs / 24)} 天前`;
+      }
+
+      function formatReminder(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      // Natural language reminder time parser
+      function zhNumToInt(token) {
+        if (!token) return NaN;
+        if (/^\d+$/.test(token)) return parseInt(token, 10);
+        const map = { '零': 0, '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '十一': 11, '十二': 12 };
+        if (map[token] !== undefined) return map[token];
+        if (token.startsWith('十') && token.length === 2 && map[token[1]] !== undefined) return 10 + map[token[1]];
+        if (token.length === 2 && token[1] === '十' && map[token[0]] !== undefined) return map[token[0]] * 10;
+        if (token.length === 3 && token[1] === '十' && map[token[0]] !== undefined && map[token[2]] !== undefined) {
+          return map[token[0]] * 10 + map[token[2]];
+        }
+        return NaN;
+      }
+
+      function parseReminderFromText(text) {
+        const str = (text || '').trim();
+        const now = new Date();
+        const nowTs = now.getTime();
+
+        const secMatch = str.match(/(\d+|[一二兩三四五六七八九十]+)\s*秒後/);
+        if (secMatch) {
+          const v = zhNumToInt(secMatch[1]);
+          if (!isNaN(v)) return nowTs + v * 1000;
+        }
+        const minMatch = str.match(/(\d+|[一二兩三四五六七八九十]+)\s*分鐘?後/);
+        if (minMatch) {
+          const v = zhNumToInt(minMatch[1]);
+          if (!isNaN(v)) return nowTs + v * 60000;
+        }
+        if (/半\s*(?:個)?(?:小時|鐘頭)後/.test(str)) {
+          return nowTs + 30 * 60000;
+        }
+        const hrMatch = str.match(/(\d+|[一二兩三四五六七八九十]+)\s*(?:個)?(?:小時|鐘頭)後/);
+        if (hrMatch) {
+          const v = zhNumToInt(hrMatch[1]);
+          if (!isNaN(v)) return nowTs + v * 3600000;
+        }
+
+        function extractClock(s) {
+          const periodMatch = s.match(/(早上|上午|清晨|中午|下午|傍晚|晚上|今晚)/);
+          const period = periodMatch ? periodMatch[1] : '';
+          const timeMatch = s.match(/(\d+|[一二兩三四五六七八九十]+)\s*[點時](?:\s*(半)|\s*(\d+|[一二兩三四五六七八九十]+)\s*分)?/);
+          if (!timeMatch) return null;
+          let h = zhNumToInt(timeMatch[1]);
+          if (isNaN(h)) return null;
+          let m = 0;
+          if (timeMatch[2] === '半') m = 30;
+          else if (timeMatch[3]) {
+            const parsedM = zhNumToInt(timeMatch[3]);
+            if (!isNaN(parsedM)) m = parsedM;
+          }
+          if ((period === '下午' || period === '傍晚' || period === '晚上' || period === '今晚') && h < 12) h += 12;
+          else if (period === '中午' && h < 11) h += 12;
+          return { h, m };
+        }
+
+        const clock = extractClock(str);
+
+        const dayAfterMatch = str.match(/(\d+|[一二兩三四五六七八九十]+)\s*天後/);
+        if (dayAfterMatch) {
+          const days = zhNumToInt(dayAfterMatch[1]);
+          if (!isNaN(days)) {
+            const d = new Date(nowTs + days * DAY);
+            d.setHours(clock ? clock.h : 9, clock ? clock.m : 0, 0, 0);
+            return d.getTime();
+          }
+        }
+        if (/(明天|明早|明日)/.test(str)) {
+          const d = new Date(nowTs + DAY);
+          d.setHours(clock ? clock.h : 9, clock ? clock.m : 0, 0, 0);
+          return d.getTime();
+        }
+        if (/後天/.test(str)) {
+          const d = new Date(nowTs + 2 * DAY);
+          d.setHours(clock ? clock.h : 9, clock ? clock.m : 0, 0, 0);
+          return d.getTime();
+        }
+        const weekMatch = str.match(/(?:下週|下周)([一二三四五六日天])/);
+        if (weekMatch) {
+          const wkMap = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
+          const targetDay = wkMap[weekMatch[1]];
+          const curDay = now.getDay();
+          const daysUntilNextMonday = ((8 - curDay) % 7) || 7;
+          const offsetFromNextMon = targetDay === 0 ? 6 : targetDay - 1;
+          const d = new Date(nowTs + (daysUntilNextMonday + offsetFromNextMon) * DAY);
+          d.setHours(clock ? clock.h : 9, clock ? clock.m : 0, 0, 0);
+          return d.getTime();
+        }
+        if (clock) {
+          const d = new Date(nowTs);
+          d.setHours(clock.h, clock.m, 0, 0);
+          if (d.getTime() <= nowTs) d.setTime(d.getTime() + DAY);
+          return d.getTime();
+        }
+        return null;
+      }
+
+      // Image compression for localStorage safety
+      function compressImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              const maxW = 640;
+              let w = img.width;
+              let h = img.height;
+              if (w > maxW) {
+                h = Math.round((h * maxW) / w);
+                w = maxW;
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', 0.72));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // Render UI
+      function render() {
+        document.getElementById('viewCapture').classList.toggle('hidden', state.activeTab !== 'capture');
+        document.getElementById('viewRecords').classList.toggle('hidden', state.activeTab !== 'records');
+
+        document.getElementById('navBadgeCount').textContent = state.records.length;
+        document.getElementById('recordsCountLabel').textContent = `${state.records.length} 筆`;
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const active = btn.dataset.tab === state.activeTab;
+          btn.className = active
+            ? 'nav-tab relative flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-orange-50 text-orange-600 font-bold text-sm transition'
+            : 'nav-tab relative flex items-center justify-center gap-2 py-2.5 rounded-2xl text-slate-500 hover:bg-slate-100 font-semibold text-sm transition';
+        });
+
+        // Draft UI sync
+        document.getElementById('btnClearDraftText').classList.toggle('hidden', !state.draftText.trim());
+        const photoWrap = document.getElementById('photoPreviewWrap');
+        const removePhotoBtn = document.getElementById('btnRemovePhoto');
+        if (state.draftPhoto) {
+          document.getElementById('photoPreviewImg').src = state.draftPhoto;
+          photoWrap.classList.remove('hidden');
+          removePhotoBtn.classList.remove('hidden');
+        } else {
+          document.getElementById('photoPreviewImg').src = '';
+          photoWrap.classList.add('hidden');
+          removePhotoBtn.classList.add('hidden');
+        }
+
+        // Records list
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = q
+          ? state.records.filter(r => (r.text || '').toLowerCase().includes(q))
+          : state.records;
+
+        const listEl = document.getElementById('recordsList');
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 mt-2">
+              <p class="text-sm font-bold text-slate-700">${q ? '找不到符合的紀錄' : '目前還沒有尋物紀錄'}</p>
+              <p class="text-xs text-slate-500 mt-1">${q ? '試著更換其他關鍵字' : '切回「新增記錄」，用說的、拍照或打字記下第一個物品吧！'}</p>
+            </div>
+          `;
+        } else {
+          listEl.innerHTML = filtered.map(rec => {
+            const hasRem = Boolean(rec.reminderAt);
+            const isPast = hasRem && rec.reminderAt <= Date.now();
+            return `
+              <article class="bg-white rounded-2xl p-3.5 border border-[#E8E4DC] shadow-xs space-y-2.5">
+                <div class="flex items-start gap-3">
+                  ${rec.photo ? `
+                    <button type="button" data-action="zoom" data-id="${rec.id}" class="rec-btn shrink-0 w-16 h-16 rounded-xl overflow-hidden border border-[#E8E4DC]">
+                      <img src="${rec.photo}" alt="位置照片" class="w-full h-full object-cover" />
+                    </button>
+                  ` : ''}
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-start justify-between gap-2">
+                      <p class="text-sm font-bold text-slate-900 leading-snug break-words">${escapeHtml(rec.text || '（照片位置紀錄）')}</p>
+                      <span class="text-[11px] text-slate-400 shrink-0">${formatRelative(rec.createdAt)}</span>
+                    </div>
+                    <div class="mt-2">
+                      ${hasRem ? `
+                        <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${isPast ? 'bg-rose-100 text-rose-700' : 'bg-teal-50 text-teal-700'}">
+                          <i data-lucide="bell" class="w-3 h-3"></i>
+                          ${isPast ? '已到期 · ' : ''}${formatReminder(rec.reminderAt)}
+                        </span>
+                      ` : `<span class="text-[11px] text-slate-400">未設定提醒</span>`}
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                  ${hasRem ? `
+                    <button type="button" data-action="calendar" data-id="${rec.id}" class="rec-btn px-2.5 py-1.5 rounded-xl bg-orange-50 text-orange-700 text-xs font-semibold hover:bg-orange-100 transition">
+                      加行事曆
+                    </button>
+                  ` : ''}
+                  <button type="button" data-action="remind" data-id="${rec.id}" class="rec-btn px-2.5 py-1.5 rounded-xl bg-teal-50 text-teal-700 text-xs font-semibold hover:bg-teal-100 transition">
+                    提醒
+                  </button>
+                  <button type="button" data-action="done" data-id="${rec.id}" class="rec-btn px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
+                    已找回
+                  </button>
+                </div>
+              </article>
+            `;
+          }).join('');
+        }
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Calendar (.ics & Google Calendar)
+      let activeCalendarRecord = null;
+      let detectedAutoTs = null;
+
+      function formatIcsDate(ts) {
+        const d = new Date(ts);
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+      }
+
+      function buildGoogleCalendarUrl(text, ts) {
+        const start = formatIcsDate(ts);
+        const end = formatIcsDate(ts + 15 * 60000);
+        const label = text || '照片位置紀錄';
+        const title = encodeURIComponent(`找找提醒：${label}`);
+        const details = encodeURIComponent(`尋物紀錄：${label}`);
+        return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}`;
+      }
+
+      function downloadIcsFile(text, ts) {
+        const start = formatIcsDate(ts);
+        const end = formatIcsDate(ts + 15 * 60000);
+        const stamp = formatIcsDate(Date.now());
+        const uid = `findit-${ts}@findit.app`;
+        const safeText = String(text || '照片位置紀錄').replace(/\n/g, ' ');
+        const ics = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//FindIt//Voice Item Finder//ZH',
+          'BEGIN:VEVENT',
+          `UID:${uid}`,
+          `DTSTAMP:${stamp}`,
+          `DTSTART:${start}`,
+          `DTEND:${end}`,
+          `SUMMARY:找找提醒：${safeText}`,
+          `DESCRIPTION:尋物紀錄：${safeText}`,
+          'BEGIN:VALARM',
+          'TRIGGER:PT0M',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:找找提醒：${safeText}`,
+          'END:VALARM',
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ].join('\r\n');
+        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'findit-reminder.ics';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function openCalendarSyncModal(rec) {
+        if (!rec || !rec.reminderAt) return;
+        activeCalendarRecord = rec;
+        document.getElementById('calSyncText').textContent = rec.text || '（照片位置紀錄）';
+        document.getElementById('calSyncTime').textContent = `提醒時間：${formatReminder(rec.reminderAt)}`;
+        document.getElementById('btnGoogleCal').href = buildGoogleCalendarUrl(rec.text, rec.reminderAt);
+        document.getElementById('calendarSyncModal').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeCalendarSyncModal() {
+        document.getElementById('calendarSyncModal').classList.add('hidden');
+        activeCalendarRecord = null;
+      }
+
+      function openReminderSheet(textVal, photoVal, existingId = null) {
+        state.editingReminderId = existingId;
+        document.getElementById('btnBackToEdit').classList.toggle('hidden', Boolean(existingId));
+        document.getElementById('sheetTranscriptText').textContent = textVal || '（照片位置紀錄）';
+
+        const photoEl = document.getElementById('sheetPhotoPreview');
+        if (photoVal) {
+          photoEl.src = photoVal;
+          photoEl.classList.remove('hidden');
+        } else {
+          photoEl.src = '';
+          photoEl.classList.add('hidden');
+        }
+
+        detectedAutoTs = existingId ? null : parseReminderFromText(textVal);
+        const autoBox = document.getElementById('autoDetectedTimeBox');
+        if (detectedAutoTs) {
+          document.getElementById('autoDetectedTimeLabel').textContent = `偵測時間：${formatReminder(detectedAutoTs)}`;
+          autoBox.classList.remove('hidden');
+          document.getElementById('customTimePicker').value = toLocalDatetimeValue(new Date(detectedAutoTs));
+        } else {
+          autoBox.classList.add('hidden');
+          document.getElementById('customTimePicker').value = toLocalDatetimeValue(new Date(Date.now() + 3600000));
+        }
+
+        document.getElementById('reminderSheet').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeReminderSheet() {
+        document.getElementById('reminderSheet').classList.add('hidden');
+        state.editingReminderId = null;
+      }
+
+      function requestSystemNotification() {
+        try {
+          if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+          }
+        } catch (e) {}
+      }
+
+      function commitRecordWithReminder(reminderTs) {
+        let savedRec = null;
+        if (state.editingReminderId) {
+          const target = state.records.find(r => r.id === state.editingReminderId);
+          if (target) {
+            target.reminderAt = reminderTs;
+            target.triggered = false;
+            savedRec = target;
+          }
+          showToast(reminderTs ? '已更新提醒時間' : '已取消提醒');
+        } else {
+          savedRec = {
+            id: 'rec-' + Date.now(),
+            text: state.draftText.trim() || '（照片位置紀錄）',
+            photo: state.draftPhoto || '',
+            createdAt: Date.now(),
+            reminderAt: reminderTs,
+            triggered: false
+          };
+          state.records.unshift(savedRec);
+          state.draftText = '';
+          state.draftPhoto = '';
+          document.getElementById('draftTextInput').value = '';
+          showToast(reminderTs ? '已儲存紀錄並設定提醒' : '已儲存尋物紀錄');
+        }
+        saveState();
+        closeReminderSheet();
+        render();
+
+        if (reminderTs) {
+          requestSystemNotification();
+          if (reminderTs - Date.now() > 20000 && savedRec) {
+            openCalendarSyncModal(savedRec);
+          }
+        }
+      }
+
+      // Speech Recognition (Safe Cleanup for Repeat Recording)
+      let recognition = null;
+      let isRecording = false;
+      let baseDraftBeforeMic = '';
+
+      function setRecordingUI(active) {
+        isRecording = active;
+        const btn = document.getElementById('btnHeroMic');
+        const label = document.getElementById('heroMicLabel');
+        const box = document.getElementById('listeningBox');
+        if (active) {
+          btn.classList.add('mic-listening');
+          label.textContent = '點擊結束';
+          box.classList.remove('hidden');
+        } else {
+          btn.classList.remove('mic-listening');
+          label.textContent = '點擊說話';
+          box.classList.add('hidden');
+        }
+      }
+
+      function cleanupRecognition() {
+        if (recognition) {
+          try {
+            recognition.onstart = null;
+            recognition.onresult = null;
+            recognition.onerror = null;
+            recognition.onend = null;
+            recognition.abort();
+          } catch (e) {}
+          recognition = null;
+        }
+      }
+
+      function finishRecording() {
+        cleanupRecognition();
+        setRecordingUI(false);
+        if (state.draftText.trim()) {
+          openReminderSheet(state.draftText.trim(), state.draftPhoto);
+        }
+      }
+
+      function startRecording() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          showToast('此瀏覽器不支援麥克風，可直接拍照或打字記錄');
+          return;
+        }
+        cleanupRecognition();
+        baseDraftBeforeMic = document.getElementById('draftTextInput').value.trim();
+        try {
+          recognition = new SpeechRecognition();
+          recognition.lang = 'zh-TW';
+          recognition.interimResults = true;
+          recognition.continuous = false;
+
+          recognition.onstart = () => {
+            setRecordingUI(true);
+          };
+
+          recognition.onresult = (event) => {
+            let spoken = '';
+            for (let i = 0; i < event.results.length; i++) {
+              spoken += event.results[i][0].transcript;
+            }
+            const combined = baseDraftBeforeMic ? `${baseDraftBeforeMic} ${spoken}` : spoken;
+            state.draftText = combined;
+            document.getElementById('draftTextInput').value = combined;
+            document.getElementById('btnClearDraftText').classList.toggle('hidden', !combined.trim());
+          };
+
+          recognition.onerror = (err) => {
+            const errType = err && err.error ? err.error : '';
+            cleanupRecognition();
+            setRecordingUI(false);
+            if (errType === 'no-speech') {
+              showToast('沒有聽到聲音，請點擊麥克風再說一次');
+            } else if (errType !== 'aborted') {
+              showToast('無法存取麥克風，可改用拍照或打字輸入');
+            }
+          };
+
+          recognition.onend = () => {
+            if (isRecording) {
+              finishRecording();
+            }
+          };
+
+          recognition.start();
+        } catch (e) {
+          cleanupRecognition();
+          setRecordingUI(false);
+          showToast('無法啟動麥克風，請再點一次或改用打字');
+        }
+      }
+
+      // Polling Reminders
+      function checkReminders() {
+        const nowTs = Date.now();
+        let fired = null;
+        state.records.forEach(rec => {
+          if (rec.reminderAt && !rec.triggered && rec.reminderAt <= nowTs) {
+            rec.triggered = true;
+            fired = rec;
+          }
+        });
+        if (fired) {
+          saveState();
+          document.getElementById('liveAlertText').textContent = fired.text;
+          document.getElementById('liveAlertBanner').classList.remove('hidden');
+          playChime();
+          try {
+            if ('Notification' in window && Notification.permission === 'granted') {
+              new Notification('找找尋物提醒時間到', { body: fired.text });
+            }
+          } catch (e) {}
+          render();
+        }
+      }
+
+      // Event Bindings
+      document.getElementById('btnHeroMic').addEventListener('click', () => {
+        if (isRecording) finishRecording();
+        else startRecording();
+      });
+
+      document.getElementById('draftTextInput').addEventListener('input', (e) => {
+        state.draftText = e.target.value;
+        document.getElementById('btnClearDraftText').classList.toggle('hidden', !state.draftText.trim());
+      });
+
+      document.getElementById('btnClearDraftText').addEventListener('click', () => {
+        state.draftText = '';
+        document.getElementById('draftTextInput').value = '';
+        render();
+      });
+
+      async function handlePhotoSelected(e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          state.draftPhoto = await compressImageFile(file);
+          render();
+          showToast('已加入位置照片');
+        } catch (err) {
+          showToast('讀取照片失敗，請換一張再試');
+        }
+        e.target.value = '';
+      }
+
+      document.getElementById('cameraInput').addEventListener('change', handlePhotoSelected);
+      document.getElementById('galleryInput').addEventListener('change', handlePhotoSelected);
+
+      document.getElementById('btnRemovePhoto').addEventListener('click', () => {
+        state.draftPhoto = '';
+        render();
+      });
+
+      document.getElementById('btnOpenReminderFromDraft').addEventListener('click', () => {
+        const txt = document.getElementById('draftTextInput').value.trim();
+        state.draftText = txt;
+        if (!txt && !state.draftPhoto) {
+          showToast('請先錄音、拍照或輸入至少一項內容');
+          return;
+        }
+        openReminderSheet(txt, state.draftPhoto);
+      });
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          render();
+        });
+      });
+
+      const searchInput = document.getElementById('searchRecordsInput');
+      const btnClearSearch = document.getElementById('btnClearSearch');
+      searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        btnClearSearch.classList.toggle('hidden', !state.searchQuery);
+        render();
+      });
+      btnClearSearch.addEventListener('click', () => {
+        state.searchQuery = '';
+        searchInput.value = '';
+        btnClearSearch.classList.add('hidden');
+        render();
+      });
+
+      document.getElementById('recordsList').addEventListener('click', (e) => {
+        const btn = e.target.closest('.rec-btn');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+        const rec = state.records.find(r => r.id === id);
+        if (!rec) return;
+
+        if (action === 'done') {
+          state.records = state.records.filter(r => r.id !== id);
+          saveState();
+          render();
+          showToast('已標記為找回並移除');
+        } else if (action === 'remind') {
+          openReminderSheet(rec.text, rec.photo, rec.id);
+        } else if (action === 'calendar') {
+          openCalendarSyncModal(rec);
+        } else if (action === 'zoom' && rec.photo) {
+          document.getElementById('lightboxImg').src = rec.photo;
+          document.getElementById('photoLightbox').classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('btnCloseLightbox').addEventListener('click', () => {
+        document.getElementById('photoLightbox').classList.add('hidden');
+      });
+
+      document.getElementById('btnCancelSheet').addEventListener('click', closeReminderSheet);
+      document.getElementById('btnBackToEdit').addEventListener('click', () => {
+        closeReminderSheet();
+        state.activeTab = 'capture';
+        render();
+      });
+
+      document.getElementById('btnConfirmAutoTime').addEventListener('click', () => {
+        if (detectedAutoTs) commitRecordWithReminder(detectedAutoTs);
+      });
+
+      document.querySelectorAll('.rem-choice-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.remMode;
+          const now = Date.now();
+          let ts = null;
+          if (mode === '10s') ts = now + 10000;
+          else if (mode === '1h') ts = now + 3600000;
+          else if (mode === 'tomorrow9') {
+            const d = new Date(now + DAY);
+            d.setHours(9, 0, 0, 0);
+            ts = d.getTime();
+          } else if (mode === '3d') ts = now + 3 * DAY;
+          else if (mode === '7d') ts = now + 7 * DAY;
+          commitRecordWithReminder(ts);
+        });
+      });
+
+      document.getElementById('btnSaveCustomTime').addEventListener('click', () => {
+        const val = document.getElementById('customTimePicker').value;
+        if (!val) {
+          showToast('請先選擇日期與時間');
+          return;
+        }
+        commitRecordWithReminder(new Date(val).getTime());
+      });
+
+      document.getElementById('btnCloseCalModal').addEventListener('click', closeCalendarSyncModal);
+      document.getElementById('btnSkipCalSync').addEventListener('click', closeCalendarSyncModal);
+      document.getElementById('btnDownloadIcs').addEventListener('click', () => {
+        if (activeCalendarRecord && activeCalendarRecord.reminderAt) {
+          downloadIcsFile(activeCalendarRecord.text, activeCalendarRecord.reminderAt);
+          showToast('已產生行事曆檔案，請點選加入行事曆');
+          closeCalendarSyncModal();
+        }
+      });
+      document.getElementById('btnGoogleCal').addEventListener('click', () => {
+        setTimeout(closeCalendarSyncModal, 300);
+      });
+
+      document.getElementById('btnDismissBanner').addEventListener('click', () => {
+        document.getElementById('liveAlertBanner').classList.add('hidden');
+      });
+
+      document.getElementById('btnSoundToggle').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        const icon = document.querySelector('#btnSoundToggle i');
+        if (icon) icon.setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
+        if (window.lucide) lucide.createIcons();
+        showToast(state.soundEnabled ? '已開啟提醒音效' : '已靜音提醒音效');
+      });
+
+      loadState();
+      render();
+      setInterval(checkReminders, 1000);
+    })();
+  </script>
+</body>
+</html>
